@@ -1,40 +1,45 @@
 
 import Request from "../model/requestSchema.js";
 
-// CREATE REQUEST
-export const createRequest = async (data, userId) => {
-  const { title, description, category } = data;
-
-  if (!title || !description || !category) {
-    const error = new Error("All fields are required");
+const validateRequestData = ({ loanType, amount, duration, purpose }) => {
+  if (!loanType || !amount || !duration || !purpose?.trim()) {
+    const error = new Error("All loan request fields are required");
     error.statusCode = 400;
     throw error;
   }
 
-  const request = await Request.create({
-    title,
-    description,
-    category,
-    user: userId
+  if (Number(amount) <= 0 || Number(duration) <= 0) {
+    const error = new Error("Amount and duration must be greater than zero");
+    error.statusCode = 400;
+    throw error;
+  }
+};
+
+export const createRequest = async (data, userId) => {
+  validateRequestData(data);
+
+  const status = data.status === "PENDING" ? "PENDING" : "DRAFT";
+
+  return await Request.create({
+    loanType: data.loanType,
+    amount: Number(data.amount),
+    duration: Number(data.duration),
+    purpose: data.purpose.trim(),
+    status,
+    user: userId,
   });
-
-  return request;
 };
 
-// GET LOGGED-IN USER REQUESTS
 export const getMyRequests = async (userId) => {
-  return await Request.find({ user: userId })
-    .sort({ createdAt: -1 });
+  return await Request.find({ user: userId }).sort({ createdAt: -1 });
 };
 
-// GET ALL REQUESTS (ADMIN)
 export const getAllRequests = async () => {
   return await Request.find()
     .populate("user", "name email")
     .sort({ createdAt: -1 });
 };
 
-// GET SINGLE REQUEST
 export const getRequestById = async (requestId, userId, role) => {
   const request = await Request.findById(requestId)
     .populate("user", "name email");
@@ -57,7 +62,61 @@ export const getRequestById = async (requestId, userId, role) => {
   return request;
 };
 
-// UPDATE REQUEST STATUS (ADMIN)
+export const updateRequest = async (requestId, data, userId) => {
+  const request = await Request.findOne({
+    _id: requestId,
+    user: userId,
+  });
+
+  if (!request) {
+    const error = new Error("Request not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (request.status !== "DRAFT") {
+    const error = new Error("Only draft requests can be edited");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  validateRequestData({
+    loanType: data.loanType ?? request.loanType,
+    amount: data.amount ?? request.amount,
+    duration: data.duration ?? request.duration,
+    purpose: data.purpose ?? request.purpose,
+  });
+
+  request.loanType = data.loanType ?? request.loanType;
+  request.amount = Number(data.amount ?? request.amount);
+  request.duration = Number(data.duration ?? request.duration);
+  request.purpose = (data.purpose ?? request.purpose).trim();
+
+  return await request.save();
+};
+
+export const submitRequest = async (requestId, userId) => {
+  const request = await Request.findOne({
+    _id: requestId,
+    user: userId,
+  });
+
+  if (!request) {
+    const error = new Error("Request not found");
+    error.statusCode = 404;
+    throw error;
+  }
+
+  if (request.status !== "DRAFT") {
+    const error = new Error("Only draft requests can be submitted");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  request.status = "PENDING";
+  return await request.save();
+};
+
 export const updateRequestStatus = async (requestId, data) => {
   const { status, adminComment } = data;
 
@@ -75,13 +134,24 @@ export const updateRequestStatus = async (requestId, data) => {
     throw error;
   }
 
+  if (request.status !== "PENDING") {
+    const error = new Error("Only pending requests can be reviewed");
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (status === "REJECTED" && !adminComment?.trim()) {
+    const error = new Error("A rejection reason is required");
+    error.statusCode = 400;
+    throw error;
+  }
+
   request.status = status;
-  request.adminComment = adminComment || "";
+  request.adminComment = adminComment?.trim() || "";
 
   return await request.save();
 };
 
-// DELETE REQUEST (OWNER, PENDING ONLY)
 export const deleteRequest = async (requestId, userId) => {
   const request = await Request.findById(requestId);
 
@@ -97,8 +167,8 @@ export const deleteRequest = async (requestId, userId) => {
     throw error;
   }
 
-  if (request.status !== "PENDING") {
-    const error = new Error("Only pending requests can be deleted");
+  if (!["DRAFT", "PENDING"].includes(request.status)) {
+    const error = new Error("Only draft or pending requests can be deleted");
     error.statusCode = 400;
     throw error;
   }

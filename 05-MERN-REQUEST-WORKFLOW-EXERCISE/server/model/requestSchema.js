@@ -3,43 +3,49 @@ import mongoose from "mongoose";
 
 const requestSchema = new mongoose.Schema(
   {
-    title: {
+    loanType: {
       type: String,
-      required: [true, "Request title is required"],
-      trim: true
+      required: [true, "Loan type is required"],
+      trim: true,
     },
 
-    description: {
-      type: String,
-      required: [true, "Request description is required"],
-      trim: true
+    amount: {
+      type: Number,
+      required: [true, "Loan amount is required"],
+      min: [1, "Amount must be greater than zero"],
     },
 
-    category: {
+    duration: {
+      type: Number,
+      required: [true, "Duration is required"],
+      min: [1, "Duration must be at least one month"],
+    },
+
+    purpose: {
       type: String,
-      required: [true, "Category is required"],
-      trim: true
+      required: [true, "Purpose is required"],
+      trim: true,
     },
 
     status: {
       type: String,
-      enum: ["PENDING", "APPROVED", "REJECTED"],
-      default: "PENDING"
+      enum: ["DRAFT", "PENDING", "APPROVED", "REJECTED"],
+      default: "DRAFT",
     },
 
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true
+      required: true,
     },
 
     adminComment: {
       type: String,
-      default: ""
-    }
+      default: "",
+    },
   },
   {
-    timestamps: true
+    timestamps: true,
   }
 );
 

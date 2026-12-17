@@ -15,6 +15,11 @@ const userSchema = new mongoose.Schema(
       lowercase: true,
       trim: true
     },
+    age: {
+  type: Number,
+  required: [true, "Age is required"],
+  min: [18, "Age must be at least 18"]
+},
     password: {
       type: String,
       required: [true, "Password is required"],

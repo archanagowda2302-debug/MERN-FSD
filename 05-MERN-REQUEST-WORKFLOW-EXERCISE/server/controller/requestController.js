@@ -4,57 +4,55 @@ import {
   getMyRequests,
   getAllRequests,
   getRequestById,
+  updateRequest,
+  submitRequest,
   updateRequestStatus,
-  deleteRequest
+  deleteRequest,
 } from "../service/requestServices.js";
 
-// CREATE REQUEST
-const create = async (req, res, next) => {
+export const create = async (req, res, next) => {
   try {
     const request = await createRequest(req.body, req.user._id);
 
     res.status(201).json({
       success: true,
       message: "Request created successfully",
-      data: request
+      data: request,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// GET MY REQUESTS
-const getMine = async (req, res, next) => {
+export const getMine = async (req, res, next) => {
   try {
     const requests = await getMyRequests(req.user._id);
 
     res.status(200).json({
       success: true,
       count: requests.length,
-      data: requests
+      data: requests,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// GET ALL REQUESTS
-const getAll = async (req, res, next) => {
+export const getAll = async (req, res, next) => {
   try {
     const requests = await getAllRequests();
 
     res.status(200).json({
       success: true,
       count: requests.length,
-      data: requests
+      data: requests,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// GET SINGLE REQUEST
-const getOne = async (req, res, next) => {
+export const getOne = async (req, res, next) => {
   try {
     const request = await getRequestById(
       req.params.id,
@@ -64,53 +62,68 @@ const getOne = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      data: request
+      data: request,
     });
   } catch (error) {
     next(error);
   }
 };
 
-// UPDATE REQUEST STATUS
-const updateStatus = async (req, res, next) => {
+export const update = async (req, res, next) => {
   try {
-    const request = await updateRequestStatus(
+    const request = await updateRequest(
       req.params.id,
-      req.body
-    );
-
-    res.status(200).json({
-      success: true,
-      message: "Request status updated successfully",
-      data: request
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// DELETE REQUEST
-const remove = async (req, res, next) => {
-  try {
-    const result = await deleteRequest(
-      req.params.id,
+      req.body,
       req.user._id
     );
 
     res.status(200).json({
       success: true,
-      ...result
+      message: "Draft updated successfully",
+      data: request,
     });
   } catch (error) {
     next(error);
   }
 };
 
-export {
-  create,
-  getMine,
-  getAll,
-  getOne,
-  updateStatus,
-  remove
+export const submit = async (req, res, next) => {
+  try {
+    const request = await submitRequest(req.params.id, req.user._id);
+
+    res.status(200).json({
+      success: true,
+      message: "Request submitted successfully",
+      data: request,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateStatus = async (req, res, next) => {
+  try {
+    const request = await updateRequestStatus(req.params.id, req.body);
+
+    res.status(200).json({
+      success: true,
+      message: "Request status updated successfully",
+      data: request,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const remove = async (req, res, next) => {
+  try {
+    const result = await deleteRequest(req.params.id, req.user._id);
+
+    res.status(200).json({
+      success: true,
+      ...result,
+    });
+  } catch (error) {
+    next(error);
+  }
 };
