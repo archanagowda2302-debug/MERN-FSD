@@ -1,27 +1,32 @@
-
-const jwt = require("jsonwebtoken");
+﻿const jwt = require("jsonwebtoken");
 const User = require("../model/userSchema");
 
-// Protect routes using JWT
 const protect = async (req, res, next) => {
   try {
-    const token = req.cookies.token;
+    const cookieToken = req.cookies?.token;
+    const authHeader = req.headers.authorization;
+
+    const bearerToken =
+      authHeader && authHeader.startsWith("Bearer ")
+        ? authHeader.split(" ")[1]
+        : null;
+
+    const token = cookieToken || bearerToken;
 
     if (!token) {
       return res.status(401).json({
         success: false,
-        message: "Not authorized. Please login.",
+        message: "Not authorized. Please login."
       });
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
     const user = await User.findById(decoded.id);
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "User not found.",
+        message: "User not found."
       });
     }
 
@@ -32,13 +37,12 @@ const protect = async (req, res, next) => {
   }
 };
 
-// Authorize users based on roles
 const authorizeRoles = (...roles) => {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
       return res.status(403).json({
         success: false,
-        message: "You do not have permission to access this resource.",
+        message: "You do not have permission to access this resource."
       });
     }
 
@@ -46,7 +50,6 @@ const authorizeRoles = (...roles) => {
   };
 };
 
-// Allow users to access their own profile or ADMIN to access any profile
 const ownProfileOrAdmin = (req, res, next) => {
   if (
     req.user.role === "ADMIN" ||
@@ -57,12 +60,12 @@ const ownProfileOrAdmin = (req, res, next) => {
 
   return res.status(403).json({
     success: false,
-    message: "You can only access your own profile.",
+    message: "You can only access your own profile."
   });
 };
 
 module.exports = {
   protect,
   authorizeRoles,
-  ownProfileOrAdmin,
+  ownProfileOrAdmin
 };
