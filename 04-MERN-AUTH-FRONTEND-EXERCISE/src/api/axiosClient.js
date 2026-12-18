@@ -9,18 +9,20 @@ const axiosClient = axios.create({
   },
 });
 
-// Handle authentication failures
 let authFailureHandler = () => {};
 
 export const setAuthFailureHandler = (handler) => {
   authFailureHandler = handler;
 };
 
-// Response interceptor
 axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const skipHandler =
+      error.config?.skipAuthFailureHandler === true;
+
+    if (status === 401 && !skipHandler) {
       authFailureHandler();
     }
 

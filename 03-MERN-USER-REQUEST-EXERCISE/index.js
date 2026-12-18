@@ -50,7 +50,7 @@ app.use((req, res) => {
 // Error middleware (always last)
 app.use(errorMiddleware);
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 63087;
 
 connectDB()
   .then(() => {

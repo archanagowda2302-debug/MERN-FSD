@@ -20,14 +20,20 @@ const loginUser = async (email, password) => {
     email: email.toLowerCase().trim(),
   }).select("+password");
 
+  // Unknown email
   if (!user) {
-    throw new Error("Invalid email or password");
+    const error = new Error("User not found with this email");
+    error.statusCode = 404;
+    throw error;
   }
 
+  // Incorrect password
   const isPasswordValid = await user.comparePassword(password);
 
   if (!isPasswordValid) {
-    throw new Error("Invalid email or password");
+    const error = new Error("Incorrect password");
+    error.statusCode = 401;
+    throw error;
   }
 
   return user;
