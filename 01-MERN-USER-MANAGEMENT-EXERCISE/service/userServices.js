@@ -3,102 +3,150 @@ const User = require('../model/userSchema');
 const bcrypt = require('bcryptjs');
 const mongoose = require('mongoose');
 
+// Password validation
 const validatePassword = (password) => {
-    const errors = [];
+    if (typeof password !== 'string' || password.length < 8) {
+        return false;
+    }
 
-    if (password.length < 8)
-        errors.push("Password must be at least 8 characters");
+    const hasUppercase = /[A-Z]/.test(password);
+    const hasLowercase = /[a-z]/.test(password);
+    const hasSpecialChar = /[^A-Za-z0-9]/.test(password);
 
-    if (!/[A-Z]/.test(password))
-        errors.push("Password must contain an uppercase letter");
-
-    if (!/[a-z]/.test(password))
-        errors.push("Password must contain a lowercase letter");
-
-    if (!/[^A-Za-z0-9]/.test(password))
-        errors.push("Password must contain a special character");
-
-    return errors;
+    return hasUppercase && hasLowercase && hasSpecialChar;
 };
 
+// Field validation
 const validateFields = (data, isUpdate = false) => {
     const errors = [];
 
     const allowedFields = [
-        'name', 'email', 'password', 'age', 'role'
+        'name',
+        'email',
+        'password',
+        'age',
+        'role'
     ];
 
-    Object.keys(data).forEach(field => {
+    Object.keys(data).forEach((field) => {
         if (!allowedFields.includes(field)) {
             errors.push(`Invalid field: ${field}`);
         }
     });
 
     if (!isUpdate || data.name !== undefined) {
-        if (typeof data.name !== 'string' || !data.name.trim()) {
-            errors.push("Name is required");
+        if (
+            !data.name ||
+            typeof data.name !== 'string' ||
+            !data.name.trim()
+        ) {
+            errors.push('Name is required');
         }
     }
 
     if (!isUpdate || data.email !== undefined) {
-        if (typeof data.email !== 'string' ||
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
-            errors.push("Enter a valid email");
+        if (!data.email) {
+            errors.push('Email is required');
+        } else if (
+            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim())
+        ) {
+            errors.push('Enter a valid email');
         }
     }
 
     if (!isUpdate || data.password !== undefined) {
-        if (typeof data.password !== 'string') {
-            errors.push("Password is required");
-        } else {
-            errors.push(...validatePassword(data.password));
+        if (!data.password) {
+            errors.push('Password is required');
+        } else if (!validatePassword(data.password)) {
+            errors.push(
+                'Password must be at least 8 characters and contain uppercase, lowercase and special characters'
+            );
         }
     }
 
     if (!isUpdate || data.age !== undefined) {
-        if (typeof data.age !== 'number' ||
-            !Number.isFinite(data.age) || data.age < 18) {
-            errors.push("Age must be 18 or above");
+        if (
+            data.age === undefined ||
+            data.age === null ||
+            data.age === ''
+        ) {
+            errors.push('Age is required');
+        } else if (
+            !Number.isFinite(Number(data.age)) ||
+            Number(data.age) < 18
+        ) {
+            errors.push('Age must be 18 or above');
         }
     }
 
-    if (data.role !== undefined &&
-        !['USER', 'ADMIN'].includes(data.role)) {
-        errors.push("Role must be USER or ADMIN");
+    if (data.role !== undefined) {
+        if (!['USER', 'ADMIN'].includes(data.role)) {
+            errors.push('Role must be USER or ADMIN');
+        }
     }
 
     return errors;
 };
 
+// Create user
 const addUser = async (userData) => {
     const errors = validateFields(userData);
 
     if (errors.length) {
-        const error = new Error("Validation failed");
+        const error = new Error('Validation failed');
         error.statusCode = 400;
         error.errors = errors;
         throw error;
     }
 
+    const email = userData.email.toLowerCase().trim();
+
+    // Check duplicate email
+    const existingUser = await User.findOne({ email });
+
+    if (existingUser) {
+        const error = new Error('Email already exists');
+        error.statusCode = 409;
+        throw error;
+    }
+
     const hashedPassword = await bcrypt.hash(userData.password, 10);
 
-    const user = await User.create({
-        ...userData,
-        email: userData.email.toLowerCase().trim(),
-        name: userData.name.trim(),
-        password: hashedPassword
-    });
+    try {
+        const user = await User.create({
+            ...userData,
+            email,
+            name: userData.name.trim(),
+            age: Number(userData.age),
+            password: hashedPassword
+        });
 
-    return user;
+        // Remove password from response
+        const safeUser = user.toObject();
+        delete safeUser.password;
+
+        return safeUser;
+
+    } catch (error) {
+        if (error.code === 11000) {
+            const duplicateError = new Error('Email already exists');
+            duplicateError.statusCode = 409;
+            throw duplicateError;
+        }
+
+        throw error;
+    }
 };
 
+// Get all users
 const getAllUsers = async () => {
     return await User.find().select('-password');
 };
 
+// Get user by ID
 const getAUser = async (id) => {
-    if (!mongoose.isValidObjectId(id)) {
-        const error = new Error("Invalid user ID");
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error('Invalid user ID');
         error.statusCode = 400;
         throw error;
     }
@@ -106,7 +154,7 @@ const getAUser = async (id) => {
     const user = await User.findById(id).select('-password');
 
     if (!user) {
-        const error = new Error("User not found");
+        const error = new Error('User not found');
         error.statusCode = 404;
         throw error;
     }
@@ -114,15 +162,16 @@ const getAUser = async (id) => {
     return user;
 };
 
+// Update user
 const updateUser = async (id, updateData) => {
-    if (!mongoose.isValidObjectId(id)) {
-        const error = new Error("Invalid user ID");
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error('Invalid user ID');
         error.statusCode = 400;
         throw error;
     }
 
-    if (!updateData || Object.keys(updateData).length === 0) {
-        const error = new Error("Update body cannot be empty");
+    if (!Object.keys(updateData).length) {
+        const error = new Error('Please provide fields to update');
         error.statusCode = 400;
         throw error;
     }
@@ -130,47 +179,77 @@ const updateUser = async (id, updateData) => {
     const errors = validateFields(updateData, true);
 
     if (errors.length) {
-        const error = new Error("Validation failed");
+        const error = new Error('Validation failed');
         error.statusCode = 400;
         error.errors = errors;
         throw error;
     }
 
-    const data = { ...updateData };
+    const updatedData = { ...updateData };
 
-    if (data.email) {
-        data.email = data.email.toLowerCase().trim();
-    }
+    if (updatedData.email) {
+        updatedData.email = updatedData.email.toLowerCase().trim();
 
-    if (data.name) {
-        data.name = data.name.trim();
-    }
+        const existingUser = await User.findOne({
+            email: updatedData.email,
+            _id: { $ne: id }
+        });
 
-    if (data.password) {
-        data.password = await bcrypt.hash(data.password, 10);
-    }
-
-    const user = await User.findByIdAndUpdate(
-        id,
-        { $set: data },
-        {
-            new: true,
-            runValidators: true
+        if (existingUser) {
+            const error = new Error('Email already exists');
+            error.statusCode = 409;
+            throw error;
         }
-    ).select('-password');
+    }
 
-    if (!user) {
-        const error = new Error("User not found");
-        error.statusCode = 404;
+    if (updatedData.name) {
+        updatedData.name = updatedData.name.trim();
+    }
+
+    if (updatedData.age !== undefined) {
+        updatedData.age = Number(updatedData.age);
+    }
+
+    if (updatedData.password) {
+        updatedData.password = await bcrypt.hash(
+            updatedData.password,
+            10
+        );
+    }
+
+    try {
+        const user = await User.findByIdAndUpdate(
+            id,
+            updatedData,
+            {
+                new: true,
+                runValidators: true
+            }
+        ).select('-password');
+
+        if (!user) {
+            const error = new Error('User not found');
+            error.statusCode = 404;
+            throw error;
+        }
+
+        return user;
+
+    } catch (error) {
+        if (error.code === 11000) {
+            const duplicateError = new Error('Email already exists');
+            duplicateError.statusCode = 409;
+            throw duplicateError;
+        }
+
         throw error;
     }
-
-    return user;
 };
 
+// Delete user
 const deleteUser = async (id) => {
-    if (!mongoose.isValidObjectId(id)) {
-        const error = new Error("Invalid user ID");
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+        const error = new Error('Invalid user ID');
         error.statusCode = 400;
         throw error;
     }
@@ -178,7 +257,7 @@ const deleteUser = async (id) => {
     const user = await User.findByIdAndDelete(id);
 
     if (!user) {
-        const error = new Error("User not found");
+        const error = new Error('User not found');
         error.statusCode = 404;
         throw error;
     }
