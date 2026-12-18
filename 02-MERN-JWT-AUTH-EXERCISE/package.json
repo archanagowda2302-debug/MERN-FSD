@@ -1,9 +1,12 @@
+
 {
   "name": "02-mern-jwt-auth-exercise",
   "version": "1.0.0",
-  "description": "",
+  "description": "MERN JWT Authentication Exercise",
   "main": "index.js",
   "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

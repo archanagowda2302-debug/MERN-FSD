@@ -3,13 +3,17 @@ require("dotenv").config();
 
 const express = require("express");
 const cookieParser = require("cookie-parser");
+
 const connectDB = require("./config/db");
 
 const authRoutes = require("./routes/authRoute");
 const userRoutes = require("./routes/userRoute");
 
+const errorMiddleware = require("./middleware/errorMiddleware");
+
 const app = express();
 
+// Middleware
 app.use(express.json());
 app.use(cookieParser());
 
@@ -33,15 +37,8 @@ app.use((req, res) => {
   });
 });
 
-// Error handler
-app.use((err, req, res, next) => {
-  console.error(err);
-
-  res.status(err.statusCode || 500).json({
-    success: false,
-    message: err.message || "Internal server error",
-  });
-});
+// Centralized error handler
+app.use(errorMiddleware);
 
 // Start server
 const PORT = process.env.PORT || 5001;
@@ -59,6 +56,7 @@ const startServer = async () => {
     });
   } catch (error) {
     console.error("Server startup failed:", error.message);
+    process.exit(1);
   }
 };
 

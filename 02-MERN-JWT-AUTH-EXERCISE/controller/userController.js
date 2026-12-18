@@ -26,13 +26,6 @@ const getUser = async (req, res, next) => {
   try {
     const user = await getUserById(req.params.id);
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
     res.status(200).json({
       success: true,
       user,
@@ -66,7 +59,10 @@ const editUser = async (req, res, next) => {
       });
     }
 
-    if (req.body.role && req.user.role !== "ADMIN") {
+    if (
+      Object.prototype.hasOwnProperty.call(req.body, "role") &&
+      req.user.role !== "ADMIN"
+    ) {
       return res.status(403).json({
         success: false,
         message: "Only ADMIN can update user roles",
@@ -75,20 +71,10 @@ const editUser = async (req, res, next) => {
 
     const user = await updateUser(req.params.id, req.body);
 
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
-
-    const userData = user.toObject();
-    delete userData.password;
-
     res.status(200).json({
       success: true,
       message: "User updated successfully",
-      user: userData,
+      user,
     });
   } catch (error) {
     next(error);
@@ -98,14 +84,7 @@ const editUser = async (req, res, next) => {
 // Delete user (ADMIN only)
 const removeUser = async (req, res, next) => {
   try {
-    const user = await deleteUser(req.params.id);
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: "User not found",
-      });
-    }
+    await deleteUser(req.params.id);
 
     res.status(200).json({
       success: true,

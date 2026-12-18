@@ -6,7 +6,6 @@ const {
 
 const generateToken = require("../utils/generateToken");
 
-// Cookie options
 const cookieOptions = {
   httpOnly: true,
   secure: process.env.NODE_ENV === "production",
@@ -18,18 +17,7 @@ const cookieOptions = {
 // Register user
 const register = async (req, res, next) => {
   try {
-    const { name, email, password, age } = req.body;
-
-    const user = await registerUser({
-      name,
-      email,
-      password,
-      age,
-    });
-
-    const token = generateToken(user._id);
-
-    res.cookie("token", token, cookieOptions);
+    const user = await registerUser(req.body);
 
     const userData = user.toObject();
     delete userData.password;
@@ -50,7 +38,6 @@ const login = async (req, res, next) => {
     const { email, password } = req.body;
 
     const user = await loginUser(email, password);
-
     const token = generateToken(user._id);
 
     res.cookie("token", token, cookieOptions);
@@ -83,11 +70,14 @@ const logout = (req, res) => {
   });
 };
 
-// Get logged-in user profile
+// Get current user
 const getMe = (req, res) => {
+  const userData = req.user.toObject();
+  delete userData.password;
+
   res.status(200).json({
     success: true,
-    user: req.user,
+    user: userData,
   });
 };
 
