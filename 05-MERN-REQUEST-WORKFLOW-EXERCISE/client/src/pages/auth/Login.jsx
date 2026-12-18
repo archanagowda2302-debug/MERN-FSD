@@ -24,19 +24,34 @@ function Login() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
     setError("");
     setLoading(true);
 
     try {
       const response = await login(formData);
 
-      navigate(
-        response.data.role === "admin"
-          ? "/admin/dashboard"
-          : "/user/dashboard"
-      );
+      // AuthContext returns response.data from Axios
+      // Backend response: { success, message, data: user }
+      const loggedInUser = response.data;
+
+      if (!loggedInUser || !loggedInUser.role) {
+        throw new Error("User details not found.");
+      }
+
+      if (loggedInUser.role === "admin") {
+        navigate("/admin/dashboard", { replace: true });
+      } else if (loggedInUser.role === "user") {
+        navigate("/user/dashboard", { replace: true });
+      } else {
+        throw new Error("Invalid user role.");
+      }
     } catch (err) {
-      setError(err.response?.data?.message || "Login failed");
+      setError(
+        err.response?.data?.message ||
+        err.message ||
+        "Login failed. Please try again."
+      );
     } finally {
       setLoading(false);
     }
@@ -48,7 +63,11 @@ function Login() {
         <h1>Welcome Back</h1>
         <p>Login to your account</p>
 
-        {error && <div className="error-message">{error}</div>}
+        {error && (
+          <div className="error-message">
+            {error}
+          </div>
+        )}
 
         <label>Email Address</label>
         <input
@@ -75,7 +94,8 @@ function Login() {
         </button>
 
         <p className="auth-link">
-          Don't have an account? <Link to="/register">Register</Link>
+          Don't have an account?{" "}
+          <Link to="/register">Register</Link>
         </p>
       </form>
     </div>
